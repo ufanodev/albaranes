@@ -1,7 +1,8 @@
 /**
  * ARCHIVO: static/js/albaran_nuevo.js
  * DESCRIPCIÓN: Lógica maestra para la creación de albaranes.
- * ACTUALIZADO: 18/11/2026 - Espera Total (HH:MM) -> tiempo_espera. El taxista la introduce;
+ * ACTUALIZADO: 06/12/2026 - Campos de texto solo en MAYÚSCULAS (al escribir, pegar y al enviar).
+ *              18/11/2026 - Espera Total (HH:MM) -> tiempo_espera. El taxista la introduce;
  *              hora_total lo rellena el servidor a partir de tiempo_espera.
  *              15/04/2026 - FIX: Fecha local y compatibilidad con corrección horaria Backend.
  */
@@ -26,7 +27,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     // 3. Inicializar formateadores visuales
     initFormatters();
-    
+
+    // 4. Forzar MAYÚSCULAS en los campos de texto
+    initMayusculas();
+
     if (window.lucide) lucide.createIcons();
 });
 
@@ -123,6 +127,40 @@ function initFormatters() {
 }
 
 /**
+ * Fuerza MAYÚSCULAS en todos los campos de texto editables (inputs de texto y textarea).
+ * Convierte el valor real (no solo el aspecto), respetando la posición del cursor
+ * y los acentos escritos con tecla muerta (á, é, ü...).
+ */
+function initMayusculas() {
+    const campos = document.querySelectorAll(
+        '#albaranForm input[type="text"]:not([readonly]), #albaranForm textarea'
+    );
+
+    const aMayusculas = (campo) => {
+        const mayus = campo.value.toLocaleUpperCase('es-ES');
+        if (campo.value === mayus) return;
+        const ini = campo.selectionStart;
+        const fin = campo.selectionEnd;
+        campo.value = mayus;
+        if (ini !== null && document.activeElement === campo) {
+            campo.setSelectionRange(ini, fin);
+        }
+    };
+
+    campos.forEach(campo => {
+        // Teclado del móvil en mayúsculas
+        campo.setAttribute('autocapitalize', 'characters');
+
+        campo.addEventListener('input', (e) => {
+            if (e.isComposing) return; // esperar a que termine el acento
+            aMayusculas(campo);
+        });
+        campo.addEventListener('compositionend', () => aMayusculas(campo));
+        campo.addEventListener('change', () => aMayusculas(campo)); // autocompletado del navegador
+    });
+}
+
+/**
  * Procesa y envía el formulario al Backend Go
  */
 async function handleAction(action, event) {
@@ -138,6 +176,9 @@ async function handleAction(action, event) {
         const input = form.querySelector(`[name="${key}"]`);
         if (input && input.type === 'checkbox') {
             plainData[key] = input.checked;
+        } else if (input && (input.type === 'text' || input.tagName === 'TEXTAREA')) {
+            // Garantía final: los textos siempre viajan en MAYÚSCULAS
+            plainData[key] = String(value).trim().toLocaleUpperCase('es-ES');
         } else {
             plainData[key] = value;
         }

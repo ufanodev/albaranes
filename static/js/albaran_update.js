@@ -1,7 +1,9 @@
 /**
  * ARCHIVO: static/js/albaran_update.js
  * DESCRIPCIÓN: Lógica de actualización para usuarios (Titulares).
- * ACTUALIZADO: 18/11/2026
+ * ACTUALIZADO: 06/12/2026
+ *   - Campos de texto solo en MAYÚSCULAS (al cargar, escribir, pegar y al enviar).
+ *   18/11/2026
  *   - Espera Total (HH:MM) -> tiempo_espera, la introduce el taxista. hora_total ya no
  *     se envía: lo rellena el servidor a partir de tiempo_espera.
  *   12/11/2026
@@ -44,7 +46,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // 4. Inicializar formateadores numéricos
             initUpdateFormatters();
-            
+
+            // 5. Forzar MAYÚSCULAS (también pasa a mayúsculas los datos ya guardados)
+            initMayusculas();
+
             console.log("%c✅ [UPDATE] Datos cargados con ajuste local.", "color: #10B981; font-weight: bold;");
         } else {
             throw new Error(result.error || "No se encontró el albarán.");
@@ -75,6 +80,43 @@ function initUpdateFormatters() {
                 input.value = val.toFixed(2);
             });
         }
+    });
+}
+
+/**
+ * Fuerza MAYÚSCULAS en todos los campos de texto editables (inputs de texto y textarea).
+ * Convierte el valor real (no solo el aspecto), respetando la posición del cursor
+ * y los acentos escritos con tecla muerta (á, é, ü...).
+ */
+function initMayusculas() {
+    const campos = document.querySelectorAll(
+        '#albaranForm input[type="text"]:not([readonly]), #albaranForm textarea'
+    );
+
+    const aMayusculas = (campo) => {
+        const mayus = campo.value.toLocaleUpperCase('es-ES');
+        if (campo.value === mayus) return;
+        const ini = campo.selectionStart;
+        const fin = campo.selectionEnd;
+        campo.value = mayus;
+        if (ini !== null && document.activeElement === campo) {
+            campo.setSelectionRange(ini, fin);
+        }
+    };
+
+    campos.forEach(campo => {
+        // Los datos que vienen de la BD también se pasan a mayúsculas
+        aMayusculas(campo);
+
+        // Teclado del móvil en mayúsculas
+        campo.setAttribute('autocapitalize', 'characters');
+
+        campo.addEventListener('input', (e) => {
+            if (e.isComposing) return; // esperar a que termine el acento
+            aMayusculas(campo);
+        });
+        campo.addEventListener('compositionend', () => aMayusculas(campo));
+        campo.addEventListener('change', () => aMayusculas(campo)); // autocompletado del navegador
     });
 }
 
@@ -114,6 +156,11 @@ async function handleFormSubmit(e) {
         const el = document.getElementById(id);
         return el ? el.value : undefined;
     };
+    // Texto libre: siempre viaja en MAYÚSCULAS (garantía final)
+    const txtU = (id) => {
+        const v = txt(id);
+        return v === undefined ? undefined : String(v).trim().toLocaleUpperCase('es-ES');
+    };
     const num = (id) => {
         const el = document.getElementById(id);
         if (!el) return undefined;
@@ -133,21 +180,21 @@ async function handleFormSubmit(e) {
         "espera_ini":       getTimeValue('espera_ini'),
         "espera_fin":       getTimeValue('espera_fin'),
         "tiempo_espera":    getTimeValue('tiempo_espera'),
-        "nombre_pasajero":  txt('nombre_pasajero'),
-        "referencia":       txt('referencia'),
-        "origen":           txt('origen'),
-        "parada":           txt('parada'),
-        "destino":          txt('destino'),
-        "tlf_pasajero":     txt('tlf_pasajero'),
-        "dni_pasajero":     txt('dni_pasajero'),
-        "matricula":        txt('matricula'),
-        "observaciones":    txt('observaciones'),
-        "autorizado_por":   txt('autorizado_por'),
-        "asalariado":       txt('asalariado'),
+        "nombre_pasajero":  txtU('nombre_pasajero'),
+        "referencia":       txtU('referencia'),
+        "origen":           txtU('origen'),
+        "parada":           txtU('parada'),
+        "destino":          txtU('destino'),
+        "tlf_pasajero":     txtU('tlf_pasajero'),
+        "dni_pasajero":     txtU('dni_pasajero'),
+        "matricula":        txtU('matricula'),
+        "observaciones":    txtU('observaciones'),
+        "autorizado_por":   txtU('autorizado_por'),
+        "asalariado":       txtU('asalariado'),
 
         // Adjuntos: el backend espera 'adjuntos' (bool) y 'adjuntos_ref' (texto)
         "adjuntos":         chk('adjuntos_bool'),
-        "adjuntos_ref":     txt('adjuntos_ref'),
+        "adjuntos_ref":     txtU('adjuntos_ref'),
 
         // Números
         "empresa_ref":      parseInt(txt('empresa')) || 0,
