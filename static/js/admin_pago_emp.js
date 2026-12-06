@@ -1,6 +1,8 @@
 /**
  * ARCHIVO: static/js/admin_pago_emp.js
- * ACTUALIZADO: 15/11/2026
+ * ACTUALIZADO: 06/12/2026
+ *   - NEW: columna Acciones con iconos Ver / Editar / Borrar (SVG en línea).
+ * 15/11/2026
  *   - CAMBIO: fechas en formato dd/mm/yyyy (tabla, PDF e historial) vía fmtFechaES().
  *     Ordenación y filtros siguen usando el ISO original.
  * 24/06/2026
@@ -22,6 +24,27 @@ const fmtFechaES = iso => {
 
 /** "2026-05-26" → "26/05" (etiquetas cortas del historial) */
 const fmtFechaCorta = iso => fmtFechaES(iso).substring(0, 5);
+
+/* ═══════════════════════ ACCIONES (ver / editar / borrar) ═══════════════════════
+ * Rutas centralizadas: si en tu backend la de edición es otra, cámbiala SOLO aquí.
+ * Los iconos van como SVG en línea (no dependen de lucide.createIcons(), que es
+ * lo que hacía que la columna saliera vacía).
+ * ═════════════════════════════════════════════════════════════════════════════ */
+const RUTAS_ALB = {
+    ver   : id => `/admin/albaranes/view/${id}`,
+    // ?volver=… → al guardar o cancelar, la edición regresa a Cobros a Empresas
+    editar: id => `/admin/albaranes/edit/${id}?volver=${encodeURIComponent('/admin/pago_emp')}`,
+    api   : id => `/api/v1/albaranes/id/${id}`
+};
+
+const _svg = paths =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block">${paths}</svg>`;
+
+const ICONOS = {
+    ver   : _svg('<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'),
+    editar: _svg('<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>'),
+    borrar: _svg('<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>')
+};
 
 const STATE = {
     allData: [],
@@ -419,12 +442,21 @@ function renderTable() {
             <td class="p-3 text-center">${UI_EMP.boolIcon(isCob)}</td>
             <td class="p-3 text-center">${UI_EMP.boolIcon(isPag)}</td>
             <td class="p-3 text-slate-500 text-[10px] truncate" title="${alb.observaciones || ''}">${alb.observaciones || '-'}</td>
-            <td class="p-3 text-center">
-                <button onclick="window.location.href='/admin/albaranes/view/${alb.id}'"
-                    class="bg-slate-100 hover:bg-primary-link hover:text-white text-slate-500 p-2 rounded-xl transition active:scale-95"
-                    title="Ver albarán">
-                    <i data-lucide="eye" class="w-4 h-4"></i>
-                </button>
+            <td class="p-3 text-center !overflow-visible sticky right-0 z-10 bg-white group-hover:bg-orange-50 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.15)]">
+                <div class="flex items-center justify-center gap-3">
+                    <button type="button" onclick="window.location.href='${RUTAS_ALB.ver(alb.id)}'"
+                        class="text-blue-600 hover:text-primary-link transition active:scale-90" title="Ver albarán">
+                        ${ICONOS.ver}
+                    </button>
+                    <button type="button" onclick="window.location.href='${RUTAS_ALB.editar(alb.id)}'"
+                        class="text-blue-600 hover:text-primary-link transition active:scale-90" title="Editar albarán">
+                        ${ICONOS.editar}
+                    </button>
+                    <button type="button" onclick="handleDeleteAlbaran(${alb.id}, '${String(alb.numero_albaran || '').replace(/'/g, '')}')"
+                        class="text-slate-400 hover:text-red-600 transition active:scale-90" title="Borrar albarán">
+                        ${ICONOS.borrar}
+                    </button>
+                </div>
             </td>`;
         tbody.appendChild(tr);
     });
@@ -464,6 +496,26 @@ window.handleBulkPay = async () => {
         errores === 0 ? 'success' : 'error'
     );
     window.handleSearch();
+};
+
+/* ═══════════════════════ BORRAR ═══════════════════════ */
+
+window.handleDeleteAlbaran = async (id, numero = '') => {
+    if (!confirm(`¿Seguro que quieres BORRAR el albarán ${numero ? numero + ' ' : ''}(#${id})?\nEsta acción no se puede deshacer.`)) return;
+
+    try {
+        const token = localStorage.getItem('token');
+        const res = await fetch(RUTAS_ALB.api(id), {
+            method : 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        UI_EMP.alertMessage(`🗑 Albarán #${id} eliminado`, 'success');
+        window.handleSearch();
+    } catch (err) {
+        console.error('[BORRAR] Error eliminando albarán:', err);
+        UI_EMP.alertMessage('No se pudo borrar el albarán', 'error');
+    }
 };
 
 /* ═══════════════════════ SORT / PAGINACIÓN ═══════════════════════ */

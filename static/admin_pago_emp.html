@@ -14,7 +14,7 @@
 
     <script src="/js/oficina.js"></script>
     <script src="/js/search.js"></script>
-    <script src="/js/admin_pago_emp.js" defer></script> 
+    <script src="/js/admin_pago_emp.js?v=20261206b" defer></script> 
     
     <script>
         tailwind.config = {
@@ -286,19 +286,18 @@
                             <th class="w-[68px]"     onclick="handleSort('licencia_ref', 'string')">Licencia ↕</th>
                             <!-- +20 % (antes w-[78px]) -->
                             <th class="w-[94px]"     onclick="handleSort('fecha', 'date')">Fecha ↓</th>
-                            <!-- ×2 (antes w-36 = 144px) -->
-                            <th class="w-72"         onclick="handleSort('empresa_ref', 'string')">Empresa ↕</th>
-                            <!-- ×2 (antes w-28 = 112px) -->
-                            <th class="w-56"         onclick="handleSort('referencia', 'string')">Exp ↕</th>
-                            <!-- ×2 (antes w-32 = 128px) -->
-                            <th class="w-64"         onclick="handleSort('num_factura', 'string')">Fac ↕</th>
+                            <!-- Anchos reajustados (06/12/2026) para que la tabla quepa sin
+                                 scroll y la columna Acciones quede visible. -->
+                            <th class="w-60"         onclick="handleSort('empresa_ref', 'string')">Empresa ↕</th>
+                            <th class="w-44"         onclick="handleSort('referencia', 'string')">Exp ↕</th>
+                            <th class="w-44"         onclick="handleSort('num_factura', 'string')">Fac ↕</th>
                             <th class="w-28 text-right" onclick="handleSort('importe_total', 'number')">Importe ↕</th>
                             <th class="w-14 text-center !cursor-default hover:!bg-slate-900">Env</th>
                             <th class="w-14 text-center !cursor-default hover:!bg-slate-900">Cob</th>
                             <th class="w-14 text-center !cursor-default hover:!bg-slate-900">Pag</th>
-                            <!-- −30 % (antes automático ≈ 490px) -->
-                            <th class="w-[345px]">Observaciones</th>
-                            <th class="w-16 text-center !cursor-default hover:!bg-slate-900">Ver</th>
+                            <th class="w-[220px]">Observaciones</th>
+                            <!-- Fija al borde derecho: siempre visible aunque haya scroll horizontal -->
+                            <th class="w-[130px] text-center !cursor-default hover:!bg-slate-900 sticky right-0 z-20 shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.4)]">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="albaranResults" class="bg-white"></tbody>

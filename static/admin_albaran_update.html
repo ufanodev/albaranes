@@ -8,7 +8,7 @@
     <script src="/js/security.js"></script>
     <script src="/js/albaran_cargar.js?v=20261118"></script>
     <script src="/js/admin_albaran_cargar.js?v=20261206"></script>
-    <script src="/js/admin_albaran_update.js?v=20261206" defer></script>
+    <script src="/js/admin_albaran_update.js?v=20261206b" defer></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
         tailwind.config = { theme: { extend: { colors: { 'primary-pastel': '#FFDAB9', 'primary-link': '#FF8C00' } } } }
@@ -49,7 +49,7 @@
                 </h1>
                 <p class="text-[10px] font-bold text-orange-700 uppercase tracking-widest mt-1 opacity-70">Panel de Control Administrativo</p>
             </div>
-            <button type="button" onclick="window.location.href='/admin/albaranes'" class="bg-slate-800 text-white px-6 py-2.5 rounded-2xl font-bold hover:bg-black transition flex items-center shadow-lg text-xs tracking-widest uppercase">
+            <button type="button" onclick="window.volverAtras ? window.volverAtras() : history.back()" class="bg-slate-800 text-white px-6 py-2.5 rounded-2xl font-bold hover:bg-black transition flex items-center shadow-lg text-xs tracking-widest uppercase">
                 <i data-lucide="arrow-left" class="w-4 h-4 mr-2"></i> Cancelar y Volver
             </button>
         </div>

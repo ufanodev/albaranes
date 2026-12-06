@@ -1,7 +1,11 @@
 /**
  * ARCHIVO: static/js/admin_albaran_update.js
  * DESCRIPCIÓN: Edición total de albaranes para Administrador.
- * ACTUALIZADO: 06/12/2026
+ * ACTUALIZADO: 06/12/2026 (b)
+ *   - FIX REDIRECCIÓN: al guardar o cancelar se vuelve a la página de origen
+ *     (?volver=/admin/pago_emp, o la página anterior si es del admin). Antes
+ *     siempre iba a /admin/albaranes. Respaldo: /admin/ (Listado Principal).
+ * 06/12/2026
  *   - SERVICIO CERRADO: el check se pinta SOLO con lo que hay en BD
  *     (finalizado === true/1). Nunca marcado por defecto.
  *   - ADD: fecha_finalizado (se activa al marcar Servicio Cerrado, como cobro/pago).
@@ -29,6 +33,36 @@
  *   - FIX: hora_total es entero (minutos totales de espera, tecleado por admin).
  *   - ADD: toggleFecha y syncFechasFacturacion para cobrado/pagado con fecha inline.
  */
+
+/* ═══════════════ VOLVER A LA PÁGINA DE ORIGEN ═══════════════
+ * Prioridad: 1) ?volver=/admin/...   2) página anterior (mismo sitio, /admin)
+ *            3) /admin/ (Listado Principal)
+ * Solo se aceptan rutas internas /admin/... (nada de "//otro-dominio").
+ * ═══════════════════════════════════════════════════════════ */
+const RUTA_VOLVER_DEFECTO = '/admin/';
+
+function _rutaAdminSegura(ruta) {
+    return typeof ruta === 'string' && ruta.startsWith('/admin') && !ruta.startsWith('//')
+        && !/\/(edit|update)\//.test(ruta);   // nunca volver a otra pantalla de edición
+}
+
+function getRutaVolver() {
+    const qs = new URLSearchParams(window.location.search).get('volver');
+    if (_rutaAdminSegura(qs)) return qs;
+
+    try {
+        if (document.referrer) {
+            const ref = new URL(document.referrer);
+            const ruta = ref.pathname + ref.search;
+            if (ref.origin === window.location.origin && _rutaAdminSegura(ruta)) return ruta;
+        }
+    } catch { /* referrer no válido */ }
+
+    return RUTA_VOLVER_DEFECTO;
+}
+
+const RUTA_VOLVER = getRutaVolver();
+window.volverAtras = () => { window.location.href = RUTA_VOLVER; };
 
 document.addEventListener('DOMContentLoaded', async () => {
     const urlParts = window.location.pathname.split('/').filter(p => p !== "");
@@ -229,7 +263,7 @@ document.getElementById('albaranForm').onsubmit = async (e) => {
         const result = await res.json();
         if (res.ok) {
             showStatus("✅ ACTUALIZADO CORRECTAMENTE", "success");
-            setTimeout(() => window.location.href = '/admin/albaranes', 1500);
+            setTimeout(() => window.volverAtras(), 1500);
         } else {
             throw new Error(result.error || "Error al actualizar");
         }
