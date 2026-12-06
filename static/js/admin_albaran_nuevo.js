@@ -1,7 +1,11 @@
 /**
  * ARCHIVO: static/js/admin_albaran_nuevo.js
  * DESCRIPCIÓN: Lógica de inserción administrativa rápida con soporte para facturación.
- * ACTUALIZADO: 18/11/2026
+ * ACTUALIZADO: 06/12/2026
+ *   - SERVICIO CERRADO: el check sale SIN marcar (antes venía 'checked' en el HTML).
+ *   - ADD: fecha_finalizado. Cobro / Pago / Finalizado con su fecha debajo:
+ *     al marcar se activa la fecha (hoy si está vacía); al desmarcar se borra.
+ *   18/11/2026
  *   - Espera Total (HH:MM) -> tiempo_espera (como en el panel del taxista).
  *     hora_total ya no se envía: lo rellena el servidor a partir de tiempo_espera.
  *   17/11/2026
@@ -113,6 +117,14 @@ async function handleInsertMaestro(event) {
         data[cb.name] = cb.checked;
     });
 
+    // Fechas de cobro / pago / finalizado: solo si su check está marcado
+    // (los inputs desactivados no viajan en FormData).
+    [['cobrado', 'fecha_cobro'], ['pagado', 'fecha_pago'], ['finalizado', 'fecha_finalizado']]
+        .forEach(([chk, fecha]) => {
+            const f = document.getElementById(fecha);
+            data[fecha] = (document.getElementById(chk)?.checked && f?.value) ? f.value : null;
+        });
+
     // 2. MAPEADO DE LÓGICA DE NEGOCIO
     data.cliente = data.nombre_pasajero || "-";
     delete data.nombre_pasajero;
@@ -156,6 +168,27 @@ async function handleInsertMaestro(event) {
     } catch (err) {
         console.error("❌ Error en POST:", err);
         showUIStatus(`❌ FALLO: ${err.message}`, "error");
+    }
+}
+
+/**
+ * Activa/desactiva el input de fecha según su checkbox (cobrado, pagado, finalizado).
+ * Al marcar pone hoy si está vacía; al desmarcar la borra.
+ */
+function toggleFecha(checkId, dateId) {
+    const check = document.getElementById(checkId);
+    const dateEl = document.getElementById(dateId);
+    if (!check || !dateEl) return;
+    if (check.checked) {
+        dateEl.disabled = false;
+        if (!dateEl.value) {
+            const hoy = new Date();
+            const offset = hoy.getTimezoneOffset() * 60000;
+            dateEl.value = new Date(hoy - offset).toISOString().split('T')[0];
+        }
+    } else {
+        dateEl.disabled = true;
+        dateEl.value = '';
     }
 }
 

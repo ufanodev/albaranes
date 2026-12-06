@@ -1,6 +1,9 @@
 /**
  * ARCHIVO: static/js/admin_albaran_cargar.js
- * ACTUALIZADO: 18/11/2026
+ * ACTUALIZADO: 06/12/2026
+ *   - ADD: fecha_finalizado (Servicio Cerrado). Se carga como fecha_cobro / fecha_pago
+ *     y en edición se habilita solo si "finalizado" viene marcado en la BD.
+ *   18/11/2026
  *   - Espera Total (HH:MM) se carga desde tiempo_espera (igual que en el panel del
  *     taxista). hora_total ya no se muestra en pantalla.
  *   17/11/2026
@@ -175,6 +178,7 @@ function populateForm(data) {
     setText('adjuntos_ref', get('adjuntos_ref'));
     setDate('fecha_cobro', get('fecha_cobro'));
     setDate('fecha_pago',  get('fecha_pago'));
+    setDate('fecha_finalizado', get('fecha_finalizado'));
 
     // En edición: la fecha va habilitada si su checkbox está marcado
     if (!isView) {
@@ -185,6 +189,7 @@ function populateForm(data) {
         };
         syncFecha('cobrado', 'fecha_cobro');
         syncFecha('pagado',  'fecha_pago');
+        syncFecha('finalizado', 'fecha_finalizado');
     }
 
     // Observaciones

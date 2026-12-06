@@ -6,7 +6,7 @@
     <title>Nuevo Albarán Maestro - Administración</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="/js/security.js"></script>
-    <script src="/js/admin_albaran_nuevo.js?v=20261117b" defer></script>
+    <script src="/js/admin_albaran_nuevo.js?v=20261206" defer></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script>
         tailwind.config = { 
@@ -201,40 +201,69 @@
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
                     <div class="md:col-span-9 space-y-6">
                         
-                        <div class="p-8 bg-blue-50 rounded-[2.5rem] border border-blue-200 shadow-lg space-y-6">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                                <div>
-                                    <label class="label-style text-blue-500">Nº Factura</label>
-                                    <input type="text" name="num_factura" class="input-field bg-white border-blue-200 font-bold" placeholder="Pendiente">
-                                </div>
-                                <div>
-                                    <label class="label-style text-blue-500">Fecha Cobro</label>
-                                    <input type="date" name="fecha_cobro" class="input-field bg-white border-blue-200">
-                                </div>
-                                <div>
-                                    <label class="label-style text-green-600">Fecha Pago</label>
-                                    <input type="date" name="fecha_pago" class="input-field bg-white border-green-200">
-                                </div>
+                        <div class="p-8 bg-blue-50 rounded-[2.5rem] border border-blue-200 shadow-lg space-y-5">
+                            <h3 class="text-blue-800 font-black uppercase text-xs tracking-[0.2em] flex items-center gap-2">
+                                <i data-lucide="file-text" class="w-4 h-4"></i> Facturación y Liquidación Administrativa
+                            </h3>
+                            <div class="max-w-sm">
+                                <label for="num_factura" class="label-style !text-blue-400">Nº Factura Asignada</label>
+                                <input type="text" id="num_factura" name="num_factura" class="input-field bg-white border-blue-200 font-bold" placeholder="Ej: 2026/FAC-001">
                             </div>
-                            <div class="flex flex-wrap gap-3 pt-4 border-t border-blue-100">
-                                <label class="checkbox-inline flex-1 border-blue-200 bg-blue-100/30">
-                                    <input type="checkbox" name="cobrado" class="w-5 h-5 accent-blue-600">
-                                    <span class="text-[10px] font-black uppercase text-blue-800">Cobrado</span>
-                                </label>
-                                <label class="checkbox-inline flex-1 border-green-200 bg-green-50">
-                                    <input type="checkbox" name="pagado" class="w-5 h-5 accent-green-600">
-                                    <span class="text-[10px] font-black uppercase text-green-800">Pagado</span>
-                                </label>
-                                <label class="checkbox-inline flex-1 border-teal-200 bg-teal-50">
-                                    <input type="checkbox" name="finalizado" checked class="w-5 h-5 accent-teal-600">
-                                    <span class="text-[10px] font-black uppercase text-teal-800">Finalizado</span>
-                                </label>
-                                <label class="checkbox-inline flex-1 border-blue-200 bg-blue-50">
-                                    <input type="checkbox" name="adjuntos" class="w-5 h-5 accent-amber-600">
-                                    <span class="text-[10px] font-black uppercase text-blue-800">Adjuntos</span>
-                                </label>
-                                <div class="flex-[2]">
-                                    <input type="text" name="adjuntos_ref" class="input-field h-full" placeholder="Ref. Adjuntos">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-6 pt-5 border-t border-blue-100">
+                                <!-- Cobrado -->
+                                <div class="flex flex-col gap-3 lg:pr-6">
+                                    <label class="checkbox-inline !h-11 border-blue-300 bg-blue-100/70">
+                                        <input type="checkbox" name="cobrado" id="cobrado" class="w-5 h-5 accent-blue-600"
+                                            onchange="toggleFecha('cobrado', 'fecha_cobro')">
+                                        <span class="text-[11px] font-black uppercase text-blue-800">Cobrado (Empresa)</span>
+                                    </label>
+                                    <div>
+                                        <label for="fecha_cobro" class="label-style !text-blue-500">Fecha de Cobro</label>
+                                        <input type="date" id="fecha_cobro" name="fecha_cobro" disabled
+                                            class="input-field bg-white border-blue-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed" />
+                                    </div>
+                                </div>
+
+                                <!-- Pagado -->
+                                <div class="flex flex-col gap-3 sm:pl-6 lg:px-6 sm:border-l border-blue-200">
+                                    <label class="checkbox-inline !h-11 border-green-300 bg-green-50">
+                                        <input type="checkbox" name="pagado" id="pagado" class="w-5 h-5 accent-green-600"
+                                            onchange="toggleFecha('pagado', 'fecha_pago')">
+                                        <span class="text-[11px] font-black uppercase text-green-800">Pagado (Conductor)</span>
+                                    </label>
+                                    <div>
+                                        <label for="fecha_pago" class="label-style !text-green-600">Fecha de Pago</label>
+                                        <input type="date" id="fecha_pago" name="fecha_pago" disabled
+                                            class="input-field bg-white border-green-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed" />
+                                    </div>
+                                </div>
+
+                                <!-- Servicio cerrado: SIN marcar por defecto, solo lo marca el administrador -->
+                                <div class="flex flex-col gap-3 lg:px-6 lg:border-l border-blue-200">
+                                    <label class="checkbox-inline !h-11 border-teal-400 bg-slate-50">
+                                        <input type="checkbox" name="finalizado" id="finalizado" class="w-5 h-5 accent-teal-600"
+                                            onchange="toggleFecha('finalizado', 'fecha_finalizado')">
+                                        <span class="text-[11px] font-black uppercase text-teal-800">Servicio Cerrado</span>
+                                    </label>
+                                    <div>
+                                        <label for="fecha_finalizado" class="label-style !text-teal-700">Fecha de Finalizado</label>
+                                        <input type="date" id="fecha_finalizado" name="fecha_finalizado" disabled
+                                            class="input-field bg-white border-teal-200 disabled:bg-slate-100 disabled:text-slate-300 disabled:cursor-not-allowed" />
+                                    </div>
+                                </div>
+
+                                <!-- Adjuntos -->
+                                <div class="flex flex-col gap-3 sm:pl-6 sm:border-l border-blue-200">
+                                    <label class="checkbox-inline !h-11 border-amber-300 bg-amber-50">
+                                        <input type="checkbox" name="adjuntos" id="adjuntos" class="w-5 h-5 accent-amber-600">
+                                        <i data-lucide="paperclip" class="w-4 h-4 text-amber-700"></i>
+                                        <span class="text-[11px] font-black uppercase text-amber-800">Adjuntos</span>
+                                    </label>
+                                    <div>
+                                        <label for="adjuntos_ref" class="label-style !text-amber-600">Ref. Adjuntos</label>
+                                        <input type="text" id="adjuntos_ref" name="adjuntos_ref" maxlength="100"
+                                            class="input-field bg-white border-amber-200" placeholder="Opcional">
+                                    </div>
                                 </div>
                             </div>
                         </div>

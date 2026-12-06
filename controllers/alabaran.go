@@ -1,7 +1,14 @@
 /**
  * ARCHIVO: controllers/albaran.go
  * DESCRIPCIÓN: Gestión integral de albaranes con mapeo tipado.
- * ACTUALIZADO: 18/11/2026 (b)
+ * ACTUALIZADO: 06/12/2026
+ *   - SERVICIO CERRADO: "finalizado" y "fecha_finalizado" solo los decide el ADMIN.
+ *     El taxista ya no puede marcarlo (se ignora en CreateAlbaran, UpdateAlbaranUser
+ *     y en el atajo de "enviado"). El albarán llega al admin SIN el tic.
+ *   - NUEVO: columna fecha_finalizado (DATE). Si el admin marca "Servicio cerrado"
+ *     sin fecha se pone la de hoy; si lo desmarca, la fecha se borra.
+ *   - isPayloadQuirurgico acepta finalizado / fecha_finalizado.
+ *   18/11/2026 (b)
  *   - ESPERA TOTAL: tiempo_espera (HH:MM) lo introduce el taxista y ahora SÍ se
  *     guarda (faltaba en INSERT y UPDATE). Se guarda como "fecha HH:MM:00".
  *     hora_total se rellena a partir de tiempo_espera en MINUTOS enteros
@@ -217,6 +224,8 @@ func cleanAlbaranMap(input map[string]interface{}, original models.Albaran) map[
 			structKey = "Finalizado"
 		case "festivo":
 			structKey = "Festivo"
+		case "fecha_finalizado":
+			structKey = "FechaFinalizado"
 		default:
 			parts := strings.Split(key, "_")
 			for i := range parts {
@@ -226,8 +235,9 @@ func cleanAlbaranMap(input map[string]interface{}, original models.Albaran) map[
 		}
 
 		if strings.Contains(strings.ToLower(key), "fecha") {
-			// fecha_cobro / fecha_pago con null o "" = borrar la fecha explícitamente
-			if key == "fecha_pago" || key == "fecha_cobro" {
+			// fecha_cobro / fecha_pago / fecha_finalizado con null o "" = borrar la fecha
+			esFechaOpcional := key == "fecha_pago" || key == "fecha_cobro" || key == "fecha_finalizado"
+			if esFechaOpcional {
 				if str, ok := value.(string); !ok || strings.TrimSpace(str) == "" {
 					clean[structKey] = nil
 					continue
@@ -239,7 +249,7 @@ func cleanAlbaranMap(input map[string]interface{}, original models.Albaran) map[
 					soloFecha = str[:10]
 				}
 				if t, err := parseDatePtr(soloFecha); err == nil {
-					if key == "fecha_pago" || key == "fecha_cobro" {
+					if esFechaOpcional {
 						clean[structKey] = t
 					} else {
 						clean[structKey] = *t
@@ -275,12 +285,14 @@ func sincronizarHoraTotal(clean map[string]interface{}) {
 // ---------------------------------------------------------------------
 func isPayloadQuirurgico(input map[string]interface{}) bool {
 	camposQuirurgicos := map[string]bool{
-		"cobrado":      true,
-		"pagado":       true,
-		"enviado":      true,
-		"fecha_cobro":  true,
-		"fecha_pago":   true,
-		"licencia_ref": true,
+		"cobrado":          true,
+		"pagado":           true,
+		"enviado":          true,
+		"fecha_cobro":      true,
+		"fecha_pago":       true,
+		"licencia_ref":     true,
+		"finalizado":       true,
+		"fecha_finalizado": true,
 	}
 
 	camposAlbaran := []string{
@@ -588,9 +600,26 @@ func CreateAlbaran(c *gin.Context, db *gorm.DB) {
 		return
 	}
 
+	// Servicio cerrado: solo el admin lo decide. Si crea el taxista, siempre sin cerrar.
+	role, _ := c.Get("role")
+	if role != "admin" {
+		delete(input, "finalizado")
+		delete(input, "fecha_finalizado")
+	}
+
 	albaran := models.Albaran{}
 	cleanInput := cleanAlbaranMap(input, albaran)
 	sincronizarHoraTotal(cleanInput)
+
+	// Admin marca cerrado sin fecha -> hoy. Si no está cerrado, sin fecha.
+	if boolOrFalse(cleanInput, "Finalizado") {
+		if cleanInput["FechaFinalizado"] == nil {
+			hoy, _ := parseDatePtr(time.Now().Format(dateFormat))
+			cleanInput["FechaFinalizado"] = hoy
+		}
+	} else {
+		cleanInput["FechaFinalizado"] = nil
+	}
 
 	query := `INSERT INTO albaranes (
         numero_albaran, fecha, licencia_ref, empresa_ref, licencia, empresa_nombre,
@@ -599,10 +628,10 @@ func CreateAlbaran(c *gin.Context, db *gorm.DB) {
         destino, urbano, diurno, noct_fest, km_ini, km_fin, km_totales, km_nacionales, km_internacionales,
         importe_suplidos, importe_total, autorizado_por, remolque, num_plazas, 
         observaciones, adjuntos, adjuntos_ref, finalizado, festivo,
-        cobrado, pagado, num_factura, fecha_cobro, fecha_pago,
+        cobrado, pagado, num_factura, fecha_cobro, fecha_pago, fecha_finalizado,
         estado, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-        ?, ?, ?, ?, ?, ?, 0, NOW(), NOW())`
+        ?, ?, ?, ?, ?, ?, ?, 0, NOW(), NOW())`
 
 	err := db.Exec(query,
 		strFromInterface(cleanInput["NumeroAlbaran"]),
@@ -650,6 +679,7 @@ func CreateAlbaran(c *gin.Context, db *gorm.DB) {
 		strPtrOrNil(cleanInput, "NumFactura"),
 		timePtrOrNil(cleanInput, "FechaCobro"),
 		timePtrOrNil(cleanInput, "FechaPago"),
+		timePtrOrNil(cleanInput, "FechaFinalizado"),
 	).Error
 
 	if err != nil {
@@ -718,6 +748,25 @@ func UpdateAlbaranAdmin(c *gin.Context, db *gorm.DB) {
 				params = append(params, t)
 			}
 		}
+		// Servicio cerrado. MySQL evalúa el SET de izquierda a derecha, así que
+		// fecha_finalizado ya ve el valor NUEVO de finalizado.
+		_, hayFin := input["finalizado"]
+		_, hayFechaFin := input["fecha_finalizado"]
+		if hayFin {
+			setClauses = append(setClauses, "finalizado = ?")
+			params = append(params, boolOrFalse(input, "finalizado"))
+		}
+		if hayFin || hayFechaFin {
+			var fechaFin interface{}
+			if v, ok := input["fecha_finalizado"].(string); ok && len(v) >= 10 {
+				if t, err := parseDatePtr(v[:10]); err == nil {
+					fechaFin = t
+				}
+			}
+			setClauses = append(setClauses,
+				"fecha_finalizado = CASE WHEN finalizado = 0 THEN NULL WHEN ? THEN ? ELSE COALESCE(fecha_finalizado, CURDATE()) END")
+			params = append(params, fechaFin != nil, fechaFin)
+		}
 
 		if len(setClauses) == 0 {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Sin campos para actualizar"})
@@ -760,6 +809,10 @@ func UpdateAlbaranUser(c *gin.Context, db *gorm.DB) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "JSON inválido"})
 		return
 	}
+
+	// Servicio cerrado: el taxista NO puede marcarlo (ni al enviar ni al editar).
+	delete(input, "finalizado")
+	delete(input, "fecha_finalizado")
 
 	if len(input) <= 3 && input["enviado"] != nil {
 		if err := db.Model(&albaran).Updates(input).Error; err != nil {
@@ -810,6 +863,11 @@ func execUpdateSQL(db *gorm.DB, cleanInput map[string]interface{}, id uint, licI
             pagado = IF(?, ?, pagado),
             num_factura = ?,
             finalizado = IF(?, ?, finalizado),
+            fecha_finalizado = IF(?,
+                CASE WHEN finalizado = 0 THEN NULL
+                     WHEN ? THEN ?
+                     ELSE COALESCE(fecha_finalizado, CURDATE()) END,
+                fecha_finalizado),
             fecha_cobro = IF(?, ?, fecha_cobro),
             fecha_pago = IF(?, ?, fecha_pago),
             updated_at = NOW()
@@ -859,6 +917,9 @@ func execUpdateSQL(db *gorm.DB, cleanInput map[string]interface{}, id uint, licI
 		has("Pagado"), boolOrFalse(cleanInput, "Pagado"),
 		strOrEmpty(cleanInput, "NumFactura"),
 		has("Finalizado"), boolOrFalse(cleanInput, "Finalizado"),
+		// fecha_finalizado: solo se toca si vino finalizado o fecha_finalizado (admin)
+		has("Finalizado") || has("FechaFinalizado"),
+		cleanInput["FechaFinalizado"] != nil, timePtrOrNil(cleanInput, "FechaFinalizado"),
 		has("FechaCobro"), timePtrOrNil(cleanInput, "FechaCobro"),
 		has("FechaPago"), timePtrOrNil(cleanInput, "FechaPago"),
 		id,

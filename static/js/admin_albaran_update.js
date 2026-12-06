@@ -1,7 +1,11 @@
 /**
  * ARCHIVO: static/js/admin_albaran_update.js
  * DESCRIPCIÓN: Edición total de albaranes para Administrador.
- * ACTUALIZADO: 18/11/2026
+ * ACTUALIZADO: 06/12/2026
+ *   - SERVICIO CERRADO: el check se pinta SOLO con lo que hay en BD
+ *     (finalizado === true/1). Nunca marcado por defecto.
+ *   - ADD: fecha_finalizado (se activa al marcar Servicio Cerrado, como cobro/pago).
+ *   18/11/2026
  *   - FIX HORAS: las horas se envían TAL CUAL (HH:mm). Se elimina la suma del
  *     offset de Madrid: desde el 18/11/2026 el backend guarda la hora literal y
  *     esa suma desplazaba +1h/+2h en cada edición.
@@ -61,6 +65,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         lockLicenseField(data);
+
+        // Servicio cerrado: se pinta SOLO con lo que diga la BD (nunca por defecto)
+        const finEl = document.getElementById('finalizado');
+        if (finEl) finEl.checked = data.finalizado === true || data.finalizado === 1;
+        const fFinEl = document.getElementById('fecha_finalizado');
+        if (fFinEl) fFinEl.value = data.fecha_finalizado ? String(data.fecha_finalizado).substring(0, 10) : '';
+
         syncFechasFacturacion();
 
         if (document.getElementById('header_num')) {
@@ -188,6 +199,9 @@ document.getElementById('albaranForm').onsubmit = async (e) => {
         ? fechaCobro.value : null;
     payload.fecha_pago  = (document.getElementById('pagado')?.checked && fechaPago?.value)
         ? fechaPago.value : null;
+    const fechaFin = document.getElementById('fecha_finalizado');
+    payload.fecha_finalizado = (document.getElementById('finalizado')?.checked && fechaFin?.value)
+        ? fechaFin.value : null;
 
     // Referencia de adjuntos: texto libre (vacío = sin referencia)
     payload.adjuntos_ref = (document.getElementById('adjuntos_ref')?.value || '').trim();
@@ -268,6 +282,7 @@ function toggleFecha(checkId, dateId) {
 function syncFechasFacturacion() {
     toggleFecha('cobrado', 'fecha_cobro');
     toggleFecha('pagado',  'fecha_pago');
+    toggleFecha('finalizado', 'fecha_finalizado');
 }
 
 function showStatus(msg, type) {
